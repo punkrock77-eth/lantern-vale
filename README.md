@@ -1,5 +1,11 @@
 # Lantern Vale — The Sunken Bell
 
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/punkrock77-eth/lantern-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/punkrock77-eth/lantern-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
+Entered in the [make.fun best open world game bounty](https://make.fun/bounty/best-open-world-game-20261224-0000).
+
 An original open-world browser game. The Sun Bell at the lighthouse slept
 through dawn, and three of its shards scattered across the vale. You are
 Pip, the village courier: follow the golden route the bell remembers,
