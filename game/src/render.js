@@ -6,6 +6,12 @@ import { WORLD, LANDMARKS, HOUSES, ROADS, BRIDGE, FORD, RIVER_HALF, riverCenterX
 
 const TAU = Math.PI * 2;
 
+// Deterministic scatter: the same vale every load, no Math.random in art.
+function seeded(n) {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
 function circle(ctx, x, y, r, fill) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
@@ -80,11 +86,27 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
 
 function drawGround(ctx, cam, view) {
   const grad = ctx.createLinearGradient(0, cam.y, 0, cam.y + view.h);
-  grad.addColorStop(0, '#86c15e');
-  grad.addColorStop(0.55, '#74b455');
-  grad.addColorStop(1, '#679e4c');
+  grad.addColorStop(0, '#8fca67');
+  grad.addColorStop(0.5, '#76b857');
+  grad.addColorStop(1, '#5f9c4a');
   ctx.fillStyle = grad;
   ctx.fillRect(cam.x - 40, cam.y - 40, view.w + 80, view.h + 80);
+
+  // Meadow light: big soft pools of sun and shade so the grass breathes
+  // instead of reading as one flat sheet.
+  for (let i = 0; i < 130; i++) {
+    const x = seeded(i * 3 + 1) * WORLD.w;
+    const y = seeded(i * 3 + 2) * WORLD.h;
+    const r = 120 + seeded(i * 3 + 3) * 260;
+    const warm = i % 3 !== 0;
+    const pool = ctx.createRadialGradient(x, y, 0, x, y, r);
+    pool.addColorStop(0, warm ? 'rgba(255,240,170,0.13)' : 'rgba(28,74,40,0.12)');
+    pool.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.62, seeded(i) * 0.9, 0, TAU);
+    ctx.fill();
+  }
 
   // Patchwork fields west and south-east, storybook-flat.
   const fields = [
@@ -109,6 +131,31 @@ function drawGround(ctx, cam, view) {
       ctx.moveTo(i, -h / 2 + 12);
       ctx.lineTo(i, h / 2 - 12);
       ctx.stroke();
+    }
+    // Crop rows: little sprout chevrons, denser where the soil is rich.
+    ctx.strokeStyle = 'rgba(64,110,44,0.5)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    for (let gx = -w / 2 + 26; gx < w / 2 - 14; gx += 34) {
+      for (let gy = -h / 2 + 26; gy < h / 2 - 14; gy += 34) {
+        const jx = gx + (seeded(gx * 0.7 + gy) - 0.5) * 12;
+        const jy = gy + (seeded(gy * 0.7 + gx) - 0.5) * 12;
+        ctx.beginPath();
+        ctx.moveTo(jx - 5, jy + 4);
+        ctx.quadraticCurveTo(jx, jy - 6, jx + 5, jy + 4);
+        ctx.stroke();
+      }
+    }
+    // Hedgerow rim: a bumpy dark-green edge, hand-planted, not ruled.
+    for (let i = 0; i < 46; i++) {
+      const t = i / 46;
+      const per = t * 2 * (w + h);
+      let hx; let hy;
+      if (per < w) { hx = -w / 2 + per; hy = -h / 2; }
+      else if (per < w + h) { hx = w / 2; hy = -h / 2 + (per - w); }
+      else if (per < 2 * w + h) { hx = w / 2 - (per - w - h); hy = h / 2; }
+      else { hx = -w / 2; hy = h / 2 - (per - 2 * w - h); }
+      circle(ctx, hx, hy, 13 + seeded(i * 7 + x) * 9, i % 2 ? '#4d8a44' : '#578f49');
     }
     ctx.restore();
   }
@@ -243,7 +290,27 @@ function buildStaticLayer(dressing) {
   drawRoads(g);
   drawRiver(g, 0, { x: 0, y: 0 }, full, false);
   drawBridgeAndFord(g);
-  for (const f of dressing.flowers) circle(g, f.x, f.y, f.s, f.c);
+  // Grass tufts everywhere: three leaning blades a tuft, two tones.
+  g.lineCap = 'round';
+  for (let i = 0; i < 2600; i++) {
+    const x = seeded(i * 5 + 11) * WORLD.w;
+    const y = seeded(i * 5 + 12) * WORLD.h;
+    if (Math.abs(x - riverCenterX(y)) < RIVER_HALF + 16) continue;
+    const s = 6 + seeded(i * 5 + 13) * 7;
+    g.strokeStyle = i % 3 ? 'rgba(52,110,48,0.55)' : 'rgba(140,200,96,0.6)';
+    g.lineWidth = 2;
+    for (let b = -1; b <= 1; b++) {
+      g.beginPath();
+      g.moveTo(x + b * 3.4, y);
+      g.quadraticCurveTo(x + b * 4.6, y - s * 0.6, x + b * 6.4, y - s);
+      g.stroke();
+    }
+  }
+  for (const f of dressing.flowers) {
+    circle(g, f.x, f.y + 2, f.s + 2.4, 'rgba(46,96,44,0.5)');
+    circle(g, f.x, f.y, f.s, f.c);
+    circle(g, f.x, f.y, f.s * 0.38, '#fff3c4');
+  }
   for (const r of dressing.rocks) {
     ellipse(g, r.x, r.y, r.r, r.r * 0.62, '#b9b3a4', r.a);
     ellipse(g, r.x - r.r * 0.25, r.y - r.r * 0.2, r.r * 0.55, r.r * 0.34, '#d5cfc0', r.a);
@@ -293,14 +360,41 @@ function drawBridgeAndFord(ctx) {
 // ------------------------------------------------------------------ places
 
 function drawHouse(ctx, h, time) {
-  shadow(ctx, h.x, h.y + h.h / 2 + 12, h.w * 0.58, 20, 0.2);
+  shadow(ctx, h.x + 10, h.y + h.h / 2 + 14, h.w * 0.6, 20, 0.2);
+  // Stepping-stone path to the door.
+  for (let i = 0; i < 4; i++) {
+    ellipse(ctx, h.x + (seeded(h.x + i * 9) - 0.5) * 14, h.y + h.h / 2 + 16 + i * 17,
+      15 - i * 1.6, 7.5, i % 2 ? '#c9bda6' : '#d8cbb2');
+  }
+  const wallGrad = ctx.createLinearGradient(h.x - h.w / 2, 0, h.x + h.w / 2, 0);
+  wallGrad.addColorStop(0, h.wall);
+  wallGrad.addColorStop(1, '#e8d3ac');
   roundRectPath(ctx, h.x - h.w / 2, h.y - h.h / 2 + 18, h.w, h.h, 8);
-  ctx.fillStyle = h.wall;
+  ctx.fillStyle = wallGrad;
   ctx.fill();
   ctx.strokeStyle = 'rgba(122,74,45,0.4)';
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Roof with a soft ridge highlight.
+  // Timber framing and a stone foundation skirt.
+  ctx.strokeStyle = 'rgba(122,74,45,0.5)';
+  ctx.lineWidth = 5;
+  for (const dx of [-h.w / 2 + 4, -h.w * 0.18, h.w * 0.18, h.w / 2 - 4]) {
+    ctx.beginPath();
+    ctx.moveTo(h.x + dx, h.y - h.h / 2 + 24);
+    ctx.lineTo(h.x + dx, h.y + h.h / 2 - 8);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(h.x - h.w / 2 + 3, h.y - h.h / 2 + 30);
+  ctx.lineTo(h.x + h.w / 2 - 3, h.y - h.h / 2 + 30);
+  ctx.stroke();
+  roundRectPath(ctx, h.x - h.w / 2 - 3, h.y + h.h / 2 - 10, h.w + 6, 16, 5);
+  ctx.fillStyle = '#a89a86';
+  ctx.fill();
+  for (let i = 0; i < 7; i++) {
+    ellipse(ctx, h.x - h.w / 2 + 12 + i * (h.w - 20) / 6, h.y + h.h / 2 - 2, 9, 5.4, '#bcb09a');
+  }
+  // Roof: two shaded slopes, shingle scallops, ridge beam, eave shadow.
   poly(ctx, [
     [h.x - h.w / 2 - 16, h.y - h.h / 2 + 26],
     [h.x, h.y - h.h / 2 - 52],
@@ -310,7 +404,39 @@ function drawHouse(ctx, h, time) {
     [h.x, h.y - h.h / 2 - 52],
     [h.x + h.w / 2 + 16, h.y - h.h / 2 + 26],
     [h.x + 8, h.y - h.h / 2 + 26],
-  ], 'rgba(255,255,255,0.14)');
+  ], 'rgba(60,20,10,0.16)');
+  poly(ctx, [
+    [h.x - h.w / 2 - 16, h.y - h.h / 2 + 26],
+    [h.x, h.y - h.h / 2 - 52],
+    [h.x - 8, h.y - h.h / 2 + 26],
+  ], 'rgba(255,240,210,0.13)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(h.x - h.w / 2 - 16, h.y - h.h / 2 + 26);
+  ctx.lineTo(h.x, h.y - h.h / 2 - 52);
+  ctx.lineTo(h.x + h.w / 2 + 16, h.y - h.h / 2 + 26);
+  ctx.closePath();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(70,30,18,0.28)';
+  ctx.lineWidth = 2.2;
+  for (let row = 0; row < 4; row++) {
+    const ry = h.y - h.h / 2 - 34 + row * 17;
+    for (let sx = h.x - h.w / 2 - 20 + (row % 2) * 11; sx < h.x + h.w / 2 + 20; sx += 22) {
+      ctx.beginPath();
+      ctx.arc(sx, ry, 11, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(90,50,28,0.85)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(h.x - 9, h.y - h.h / 2 - 53);
+  ctx.lineTo(h.x + 9, h.y - h.h / 2 - 53);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(70,40,20,0.22)';
+  ctx.fillRect(h.x - h.w / 2 - 8, h.y - h.h / 2 + 24, h.w + 16, 9);
   if (h.chimney) {
     ctx.fillStyle = '#9a8d80';
     ctx.fillRect(h.x + h.w * 0.24, h.y - h.h / 2 - 44, 20, 40);
@@ -320,11 +446,43 @@ function drawHouse(ctx, h, time) {
         7 + puff * 11, `rgba(255,255,255,${0.5 * (1 - puff)})`);
     }
   }
-  // Door, windows, flower boxes.
+  // Door with planks, a wreath, and a lit lantern beside it.
   roundRectPath(ctx, h.x - 15, h.y + h.h / 2 - 46, 30, 48, 12);
   ctx.fillStyle = '#7a4a2d';
   ctx.fill();
+  ctx.strokeStyle = 'rgba(50,28,14,0.55)';
+  ctx.lineWidth = 2;
+  for (const dx of [-7, 0, 7]) {
+    ctx.beginPath();
+    ctx.moveTo(h.x + dx, h.y + h.h / 2 - 42);
+    ctx.lineTo(h.x + dx, h.y + h.h / 2 + 1);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#4d8a44';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(h.x, h.y + h.h / 2 - 32, 8, 0, TAU);
+  ctx.stroke();
+  circle(ctx, h.x - 7, h.y + h.h / 2 - 38, 3, '#e4573d');
+  circle(ctx, h.x + 8, h.y + h.h / 2 - 27, 3, '#ffd678');
   circle(ctx, h.x + 8, h.y + h.h / 2 - 22, 3.5, '#ffd678');
+  const flicker = 0.85 + Math.sin(time * 7 + h.x) * 0.15;
+  circle(ctx, h.x + 27, h.y + h.h / 2 - 40, 20 * flicker, 'rgba(255,205,92,0.32)');
+  roundRectPath(ctx, h.x + 21, h.y + h.h / 2 - 48, 12, 16, 3);
+  ctx.fillStyle = '#5d3a20';
+  ctx.fill();
+  circle(ctx, h.x + 27, h.y + h.h / 2 - 40, 5, '#ffe9a8');
+  // Flower bushes hugging the foundation.
+  for (const dx of [-h.w * 0.38, h.w * 0.38]) {
+    circle(ctx, h.x + dx - 10, h.y + h.h / 2 - 4, 15, '#4d8a44');
+    circle(ctx, h.x + dx + 9, h.y + h.h / 2 - 7, 17, '#578f49');
+    circle(ctx, h.x + dx, h.y + h.h / 2 - 15, 14, '#62ad57');
+    for (let i = 0; i < 5; i++) {
+      circle(ctx, h.x + dx - 14 + seeded(h.x + dx + i * 13) * 28,
+        h.y + h.h / 2 - 18 + seeded(h.y + i * 7) * 14, 3.2,
+        ['#ff9fb2', '#ffd678', '#ffffff'][i % 3]);
+    }
+  }
   for (const dx of [-h.w * 0.3, h.w * 0.3]) {
     roundRectPath(ctx, h.x + dx - 15, h.y - 2, 30, 30, 5);
     ctx.fillStyle = '#ffe9a8';
@@ -345,27 +503,78 @@ function drawHouse(ctx, h, time) {
 }
 
 function drawTree(ctx, t, time) {
-  shadow(ctx, t.x, t.y + t.r * 0.72, t.r * 0.85, t.r * 0.3, 0.16);
-  ctx.fillStyle = '#7a4a2d';
-  ctx.fillRect(t.x - 5, t.y + t.r * 0.25, 10, t.r * 0.55);
-  const sway = Math.sin(time * 0.9 + t.x * 0.01 + t.y * 0.013) * 2.2;
+  shadow(ctx, t.x + t.r * 0.14, t.y + t.r * 0.74, t.r * 0.92, t.r * 0.3, 0.17);
+  const sway = Math.sin(time * 0.9 + t.x * 0.01 + t.y * 0.013) * 2.4;
+  const lean = (seeded(t.x + t.y) - 0.5) * 7;
+  // Tapered trunk with a root flare and two reaching branches.
+  poly(ctx, [
+    [t.x - 7, t.y + t.r * 0.78], [t.x - 3.4 + lean * 0.4, t.y + t.r * 0.05],
+    [t.x + 3.4 + lean * 0.4, t.y + t.r * 0.05], [t.x + 7, t.y + t.r * 0.78],
+  ], '#6e452a');
+  ctx.strokeStyle = '#6e452a';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(t.x + lean * 0.3, t.y + t.r * 0.18);
+    ctx.quadraticCurveTo(
+      t.x + dir * t.r * 0.3, t.y - t.r * 0.12,
+      t.x + dir * t.r * 0.48 + sway, t.y - t.r * 0.34,
+    );
+    ctx.stroke();
+  }
   if (t.pine) {
-    for (let i = 0; i < 3; i++) {
-      const w = t.r * (1.25 - i * 0.3);
-      const yBase = t.y + t.r * 0.45 - i * t.r * 0.52;
-      poly(ctx, [[t.x - w / 2 + sway * i * 0.4, yBase], [t.x + sway * (i + 1) * 0.4, yBase - t.r * 0.95], [t.x + w / 2 + sway * i * 0.4, yBase]],
-        ['#2f6b4a', '#357a52', '#3d8a5c'][i]);
+    // Four drooping tiers, each a scalloped skirt, lit from the left.
+    for (let i = 0; i < 4; i++) {
+      const w = t.r * (1.42 - i * 0.3);
+      const yBase = t.y + t.r * 0.52 - i * t.r * 0.46;
+      const tipX = t.x + sway * (i + 1) * 0.45 + lean * i * 0.22;
+      const tipY = yBase - t.r * 0.92;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(t.x + w * 0.34, yBase - t.r * 0.34, t.x + w / 2, yBase);
+      for (let s = 4; s >= 0; s--) {
+        const sx = t.x - w / 2 + (s / 4) * w;
+        ctx.quadraticCurveTo(sx + w / 8, yBase + t.r * 0.13, sx, yBase);
+      }
+      ctx.quadraticCurveTo(t.x - w * 0.34, yBase - t.r * 0.34, tipX, tipY);
+      ctx.fillStyle = ['#2a5f42', '#2f6b4a', '#357a52', '#3d8a5c'][i];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(190,235,190,0.35)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY + 4);
+      ctx.quadraticCurveTo(t.x - w * 0.3, yBase - t.r * 0.3, t.x - w / 2 + 5, yBase - 3);
+      ctx.stroke();
     }
   } else {
-    const greens = ['#4d9448', '#5aa653', '#6ab45e'];
-    circle(ctx, t.x - t.r * 0.42 + sway, t.y - t.r * 0.1, t.r * 0.62, greens[0]);
-    circle(ctx, t.x + t.r * 0.42 + sway, t.y - t.r * 0.12, t.r * 0.66, greens[1]);
-    circle(ctx, t.x + sway, t.y - t.r * 0.55, t.r * 0.78, greens[2]);
-    circle(ctx, t.x - t.r * 0.25 + sway, t.y - t.r * 0.72, t.r * 0.3, 'rgba(255,255,220,0.25)');
-    if (t.hue > 0.78) {
-      for (let i = 0; i < 6; i++) {
+    // Canopy of clustered leaf-puffs: dark underlayer, mid greens,
+    // sunlit crown. A few trees blush pink or carry orchard fruit.
+    const blossom = t.hue > 0.9;
+    const dark = blossom ? '#c97e9b' : '#3f7d3c';
+    const mid = blossom ? ['#e5a3bc', '#edaec6', '#f2bcd0'] : ['#4d9448', '#57a24e', '#62ad57'];
+    const lite = blossom ? '#f8d3e0' : '#7cc46a';
+    const puffs = 11;
+    for (let layer = 0; layer < 3; layer++) {
+      for (let i = 0; i < puffs; i++) {
+        const a = seeded(t.x * 0.31 + i * 17 + layer * 131) * TAU;
+        const dist = seeded(t.y * 0.29 + i * 23 + layer * 57) * t.r * (0.62 - layer * 0.14);
+        const px = t.x + sway + lean * 0.5 + Math.cos(a) * dist;
+        const py = t.y - t.r * (0.34 + layer * 0.17) + Math.sin(a) * dist * 0.66;
+        const pr = t.r * (0.4 - layer * 0.05) * (0.8 + seeded(i * 7 + layer + t.x) * 0.45);
+        circle(ctx, px, py, pr, layer === 0 ? dark : layer === 1 ? mid[i % 3] : lite);
+      }
+    }
+    // Sun kiss on the upper-left crown.
+    circle(ctx, t.x - t.r * 0.3 + sway, t.y - t.r * 0.78, t.r * 0.34, 'rgba(255,246,200,0.28)');
+    circle(ctx, t.x - t.r * 0.12 + sway, t.y - t.r * 0.92, t.r * 0.2, 'rgba(255,246,200,0.22)');
+    if (!blossom && t.hue > 0.72) {
+      for (let i = 0; i < 7; i++) {
         const a = i * 1.13 + t.hue * 9;
-        circle(ctx, t.x + sway + Math.cos(a) * t.r * 0.55, t.y - t.r * 0.4 + Math.sin(a) * t.r * 0.4, 4, '#e4573d');
+        const fx = t.x + sway + Math.cos(a) * t.r * 0.58;
+        const fy = t.y - t.r * 0.42 + Math.sin(a) * t.r * 0.42;
+        circle(ctx, fx, fy, 4.6, '#d94f35');
+        circle(ctx, fx - 1.4, fy - 1.6, 1.6, '#ffb59d');
       }
     }
   }
@@ -1467,6 +1676,12 @@ export function drawScene(ctx, view, state) {
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, view.w, view.h);
   }
+  // Golden-hour wash from the upper left, fading as dusk takes over.
+  const sun = ctx.createRadialGradient(view.w * 0.18, -view.h * 0.25, 0, view.w * 0.18, -view.h * 0.25, view.h * 1.35);
+  sun.addColorStop(0, `rgba(255,214,130,${0.2 * (1 - state.dusk * 0.7)})`);
+  sun.addColorStop(1, 'rgba(255,214,130,0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, view.w, view.h);
   const vig = ctx.createRadialGradient(view.w / 2, view.h / 2, view.h * 0.55, view.w / 2, view.h / 2, view.h * 1.05);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
   vig.addColorStop(1, 'rgba(18,36,22,0.28)');
